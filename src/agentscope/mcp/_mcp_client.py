@@ -191,6 +191,20 @@ class MCPClient(BaseModel):
         """
         return self._is_connected
 
+    @property
+    def requires_connection(self) -> bool:
+        """Whether the client must be connected before it can be used.
+
+        Stateless local clients run each call over a short-lived
+        transport and need no explicit connection. Stateful clients do.
+        Gateway proxies always need a live registration, even when
+        ``is_stateful`` is false.
+
+        Returns:
+            True if the client has to be connected first.
+        """
+        return self.is_stateful
+
     def model_post_init(self, __context: Any) -> None:
         """Validate configuration and initialize client."""
         # MCP name is used to compose model-facing tool names

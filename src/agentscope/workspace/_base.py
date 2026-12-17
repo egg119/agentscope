@@ -874,7 +874,8 @@ class WorkspaceBase:
 
         An undeclared name returns None. A failed connection raises
         RuntimeError and can be retried on the next lookup. When
-        ``connect_if_missing`` is false, only a cached client is returned.
+        ``connect_if_missing`` is false, only a cached client that needs
+        no connection (or is already connected) is returned.
         The optional fallback bounds lock acquisition and connections
         that have no finite transport timeout separately.
         """
@@ -892,7 +893,14 @@ class WorkspaceBase:
                     )
                 if not connect_if_missing:
                     cached = self._mcp_instances.get(scope, {}).get(name)
-                    if cached is None or cached.registration_pending:
+                    if (
+                        cached is None
+                        or cached.registration_pending
+                        or (
+                            cached.requires_connection
+                            and not cached.is_connected
+                        )
+                    ):
                         raise RuntimeError(
                             f"MCP {name!r} is not loaded in this session. "
                             "Refresh the MCP list and retry.",
@@ -933,7 +941,7 @@ class WorkspaceBase:
         if (
             live is not None
             and not pending
-            and (not live.is_stateful or live.is_connected)
+            and (not live.requires_connection or live.is_connected)
         ):
             return live
         try:
@@ -975,7 +983,7 @@ class WorkspaceBase:
         """Create an independent client for the requesting session."""
         del agent_id, session_id  # Only gateway-backed clients need the IDs.
         client = MCPClient.model_validate(spec.model_dump(mode="json"))
-        if client.is_stateful:
+        if client.requires_connection:
             await client.connect()
         return client
 
